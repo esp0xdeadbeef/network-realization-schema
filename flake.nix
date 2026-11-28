@@ -16,14 +16,27 @@
   # checks out every esp0xdeadbeef github input of flake.lock beside the workspace.
   # The schema itself still does not CONSUME producer output -- nothing in
   # lib/ or schema/ imports these; they are read by the audit tests and by nothing
-  # else. There is no dependency cycle: network-control-plane-model depends on
-  # network-forwarding-model and network-labs, neither of which depends on the
-  # schema.
+  # else. The earlier version of this comment claimed "There is no dependency
+  # cycle: ... neither of which depends on the schema". That was wrong:
+  # network-labs declares this repository as an input, so the pair IS a cycle.
+  # A lock cannot express a cycle by reference, so Nix forks a duplicate
+  # snapshot -- which is how a stale schema revision ended up pinned inside the
+  # network-labs matrix. See the `follows` below, which collapse it.
   inputs.network-control-plane-model.url = "github:esp0xdeadbeef/network-control-plane-model";
   inputs.network-control-plane-model.inputs.nixpkgs.follows = "nixpkgs";
   inputs.network-control-plane-model.inputs.network-labs.follows = "network-labs";
   inputs.network-labs.url = "github:esp0xdeadbeef/network-labs";
   inputs.network-labs.inputs.nixpkgs.follows = "nixpkgs";
+  # AND THE CYCLE THAT COMMENT DENIES. network-labs depends on this schema
+  # and on network-control-plane-model, so without these `follows` Nix forks a
+  # duplicate snapshot of the graph instead of reusing the root nodes.
+  # Measured in the network-labs renderer matrix: the fork pinned
+  # network-realization-schema@730ca4f -- this repository at a revision no warm
+  # store carried -- so every test that evaluated the fork tried to DOWNLOAD it
+  # from GitHub and failed with "Could not resolve host" in the closed store.
+  # One node per repository, or the pin is not the pin.
+  inputs.network-labs.inputs.network-realization-schema.follows = "";
+  inputs.network-labs.inputs.network-control-plane-model.follows = "network-control-plane-model";
 
   outputs =
     {
