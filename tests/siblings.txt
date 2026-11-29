@@ -1,0 +1,4 @@
+# Sibling checkouts this suite needs but does not depend on.
+# `<name> <repo>`: the model depends on this schema, so the schema cannot declare it as an
+# input, yet FS-167 examines the model's `canonicalFor` projection.
+network-realization-model network-realization-model
