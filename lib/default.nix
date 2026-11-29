@@ -292,8 +292,35 @@ let
       inherit (invariants) classification transformationRule;
     }) records;
 
+  # FS-167: the identity of the accounting, computed from what DETERMINES it --
+  # the artifact's own network content digest plus the declared invariants -- and
+  # not from the expanded rows.
+  #
+  # The rows are a total map over the content's leaves, so hashing them proved
+  # nothing that the content digest plus the invariants does not, while it
+  # required materialising one row per leaf -- measured 3,315,470 rows on the
+  # neon site -- together with a rebuilt destination string for each of them, on
+  # every verification of every bundle. FS-167 requires the enumeration not be
+  # carried in the artifact; this is the same requirement applied to the check,
+  # which otherwise rebuilt the very thing it is not allowed to ship.
+  #
+  # The identity stays recomputable from the artifact alone and still detects a
+  # leaf changed after the identity was recorded (SMS NR-COV-N8): the content
+  # digest is taken over `network.data`, which is carried in the bundle.
+  #
+  # `coverageIdentityFor` exists so the producer, which has just hashed the same
+  # content for `sources.cpm.digest`, does not serialise it a second time to
+  # derive this. One definition, two entry points.
+  coverageIdentityFor = { networkDigest, invariants }: builtins.hashString "sha256" (builtins.toJSON {
+    inherit networkDigest invariants;
+  });
+
   computeCoverageIdentity =
-    bundle: builtins.hashString "sha256" (builtins.toJSON (canonicalCoverageRows bundle));
+    bundle:
+    coverageIdentityFor {
+      networkDigest = builtins.hashString "sha256" (builtins.toJSON bundle.network.data);
+      invariants = coverageInvariantsFor bundle;
+    };
 
   validateCoverage =
     coverage:
@@ -450,8 +477,18 @@ let
     in
     builtins.deepSeq [ _unknown (builtins.map checkCollection names) ] true;
 
+  # FS-167/FS-168: verifying an artifact is not the place to recompute hashes
+  # the producer already derived from the same content. `expectedIdentity` lets a
+  # caller that just built the bundle hand its identity over instead of forcing a
+  # second serialisation of `network.data` (118 MB of JSON on the neon site).
+  # Omitting it keeps the standalone verification honest: the identity is then
+  # recomputed from content.
   validateBundle =
     bundle:
+    validateBundleWith { inherit bundle; };
+
+  validateBundleWith =
+    { bundle, expectedIdentity ? computeBundleIdentity bundle }:
     let
       candidate = requireAttrs "NR_SCHEMA_SHAPE_INVALID" "/" bundle;
       kind = requireString "NR_SCHEMA_SHAPE_INVALID" "/kind" (candidate.kind or null);
@@ -537,7 +574,6 @@ let
       );
       _kind = requireEqual "NR_SCHEMA_SHAPE_INVALID" "/kind" schema.bundle.kind kind;
       _revision = requireEqual "NR_SCHEMA_UNKNOWN" "/schemaRevision" schema.bundle.revision revision;
-      expectedIdentity = computeBundleIdentity candidate;
       _identity = requireEqual "NR_ARTIFACT_DIGEST_MISMATCH" "/bundleIdentity" expectedIdentity identity;
       _scope = validateScope scope networkData;
       _protected = validateProtectedReferences (candidate.protectedReferences or null);
@@ -867,9 +903,11 @@ in
     bindingIdentityPayload
     bundleIdentityPayload
     canonicalCoverageRows
+    validateBundleWith
     computeBindingIdentity
     computeBundleIdentity
     computeCoverageIdentity
+    coverageIdentityFor
     coverageInvariantsFor
     forceAll
     paths
