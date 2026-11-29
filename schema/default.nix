@@ -105,6 +105,41 @@
     };
   };
 
+  # FS-320-HDS-050-SDS-010-SMS-010: the attachment surface record, defined ONCE.
+  #
+  # A renderer is a shim: it carries the name the model gave it and binds that surface. It
+  # must not decide what a surface record is -- but both renderers had started to, each
+  # with its own copy of the class list and its own field checks, which is the same
+  # knowledge in two places and the exact shape of drift this schema exists to prevent.
+  #
+  # The record is three fields and no more:
+  #
+  #   surfaceClass     physical | external-bridge | internal-bridge
+  #   surfaceRef       the surface to bind, carried through unchanged
+  #   surfaceRefSource where that name came from, so the binding is auditable
+  #
+  # `lib.validateAttachmentSurface` enforces it with the same diagnostic codes the rest of
+  # this schema uses, and producers are expected to call it before the record reaches a
+  # renderer. A renderer that still checks the shape is doing boundary defence, not
+  # deciding the contract.
+  attachmentSurface = {
+    revision = "network-attachment-surface/v1";
+    owningItem = "FS-320-HDS-050-SDS-010-SMS-010";
+    surfaceClasses = [
+      "physical"
+      "external-bridge"
+      "internal-bridge"
+    ];
+    fields = [
+      "surfaceClass"
+      "surfaceRef"
+      "surfaceRefSource"
+    ];
+    # A raw kernel interface name is not a surface: seeing one means the model's naming was
+    # replaced by a runtime detail upstream, and binding it would hide that.
+    collapsedSurfaceRefPattern = "^eth[0-9]+$";
+  };
+
   platformBinding = {
     kind = "network-platform-binding-bundle";
     revision = "network-platform-binding/v1";

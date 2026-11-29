@@ -27,6 +27,37 @@ let
     else
       fail code path "expected ${builtins.toJSON expected}, observed ${builtins.toJSON observed}";
 
+  # FS-320-HDS-050-SDS-010-SMS-010 -- the ONE implementation of the attachment surface
+  # record. Producers call this before the record reaches a renderer; a renderer that calls
+  # it too is defending its boundary, not deciding the contract.
+  attachmentSurfaceContract = (import ../schema/default.nix).attachmentSurface;
+
+  validateAttachmentSurface =
+    path: value:
+    let
+      contract = attachmentSurfaceContract;
+      attrs = requireAttrs "E_ATTACHMENT_SURFACE_RECORD" path value;
+      unknown = builtins.filter (name: !(builtins.elem name contract.fields)) (
+        builtins.attrNames attrs
+      );
+      surfaceClass = attrs.surfaceClass or null;
+      surfaceRef = attrs.surfaceRef or null;
+    in
+    if unknown != [ ] then
+      fail "E_ATTACHMENT_SURFACE_FIELD" path "unknown field(s) ${builtins.toJSON unknown}"
+    else if !(builtins.elem surfaceClass contract.surfaceClasses) then
+      fail "E_ATTACHMENT_SURFACE_CLASS" path
+        (builtins.toJSON surfaceClass + " is not one of " + builtins.toJSON contract.surfaceClasses)
+    else if !(isNonEmptyString surfaceRef) then
+      fail "E_ATTACHMENT_SURFACE_REF" path "surfaceRef must be a non-empty string"
+    else if builtins.match contract.collapsedSurfaceRefPattern surfaceRef != null then
+      fail "E_ATTACHMENT_SURFACE_COLLAPSED" path
+        ("surfaceRef " + builtins.toJSON surfaceRef + " is a runtime interface name, not a declared surface")
+    else if !(isNonEmptyString (attrs.surfaceRefSource or null)) then
+      fail "E_ATTACHMENT_SURFACE_SOURCE" path "surfaceRefSource must be a non-empty string"
+    else
+      { inherit (attrs) surfaceClass surfaceRef surfaceRefSource; };
+
   forceAll = value: builtins.deepSeq value true;
 
   uniqueStrings =
@@ -812,5 +843,9 @@ in
     validatePlatformBinding
     validatePlatformBindingCanonical
     validateScope
+    # FS-320-HDS-050-SDS-010-SMS-010: the attachment surface record, exported so producers
+    # and renderers share one implementation instead of each carrying its own class list.
+    attachmentSurfaceContract
+    validateAttachmentSurface
     ;
 }
