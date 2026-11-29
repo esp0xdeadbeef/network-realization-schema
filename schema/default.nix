@@ -122,6 +122,25 @@
   # this schema uses, and producers are expected to call it before the record reaches a
   # renderer. A renderer that still checks the shape is doing boundary defence, not
   # deciding the contract.
+  # WHAT MAKES TWO RECORDS "THE SAME RECORD", per canonical collection.
+  #
+  # A duplicate is two records with one identity, and the only thing a layer may differ on
+  # is which fields make up that identity. Keeping the keys here means a renderer, the
+  # producer and a test all ask the same question instead of each inventing a key -- the
+  # failure mode this fleet has already paid for twice: `canonicalRoutes` deduped with
+  # `interface` in the key published one authority per carrier, and each renderer then had
+  # its own idea of a duplicate.
+  #
+  # Consumers: lib.duplicateRows / lib.assertNoDuplicates take one of these lists as `keyOf`.
+  canonicalIdentities = {
+    canonicalRoutes = [ "target" "family" "dst" "gateway" "tableId" "metric" ];
+    canonicalInterfaces = [ "target" "name" ];
+    canonicalOverlays = [ "name" ];
+    canonicalRuntimeTargets = [ "target" ];
+    canonicalSites = [ "enterprise" "site" ];
+    canonicalForwarding = [ "target" "relation" ];
+  };
+
   attachmentSurface = {
     revision = "network-attachment-surface/v1";
     owningItem = "FS-320-HDS-050-SDS-010-SMS-010";

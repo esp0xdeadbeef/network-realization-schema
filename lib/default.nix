@@ -58,6 +58,44 @@ let
     else
       { inherit (attrs) surfaceClass surfaceRef surfaceRefSource; };
 
+  # NO DUPLICATE RECORDS, CHECKED THE SAME WAY AT EVERY LAYER.
+  #
+  # A duplicate is two records with the same identity. Which fields form the identity is the
+  # only thing a layer may differ on, so the identity is a parameter here rather than a
+  # per-layer reimplementation:
+  #
+  #   duplicateRows  keyOf rows   -> [ { key = <identity>; count = <n>; } ] for every key seen
+  #                                  more than once, sorted by key so the report is stable
+  #   assertNoDuplicates path keyOf rows
+  #                               -> rows, or a throw naming the duplicated identities
+  #
+  # `keyOf` returns a list of values; it is compared by canonical JSON so mixed types and
+  # nulls are fine. Ordering of the input never affects the answer.
+  duplicateRows =
+    keyOf: rows:
+    let
+      keyed = builtins.groupBy (row: builtins.toJSON (keyOf row)) rows;
+      duplicated = builtins.filter (key: builtins.length keyed.${key} > 1) (
+        builtins.attrNames keyed
+      );
+    in
+    map (key: {
+      key = key;
+      count = builtins.length keyed.${key};
+    }) (builtins.sort (a: b: a < b) duplicated);
+
+  assertNoDuplicates =
+    path: keyOf: rows:
+    let
+      dupes = duplicateRows keyOf rows;
+    in
+    if dupes == [ ] then
+      rows
+    else
+      fail "E_DUPLICATE_RECORD" path (
+        "duplicate identities (count>1): " + builtins.toJSON dupes
+      );
+
   forceAll = value: builtins.deepSeq value true;
 
   uniqueStrings =
@@ -843,6 +881,9 @@ in
     validatePlatformBinding
     validatePlatformBindingCanonical
     validateScope
+    # No-duplicate-records, one implementation for every layer.
+    duplicateRows
+    assertNoDuplicates
     # FS-320-HDS-050-SDS-010-SMS-010: the attachment surface record, exported so producers
     # and renderers share one implementation instead of each carrying its own class list.
     attachmentSurfaceContract
