@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# GAMP-ID: RTM-GUARD-SCHEMA-FS-167-HDS-010-SDS-010-SMS-010-CANONICAL-COLLECTION-LOSS-001
 # GAMP-SCOPE: contract test; the realization model must refuse to drop a published collection
 #
 # FS-310-HDS-040-SDS-010-SMS-100 -- canonical-only consumption, no raw CPM.

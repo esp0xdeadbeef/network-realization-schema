@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# GAMP-ID: RTM-GUARD-SCHEMA-FS-167-HDS-010-SDS-010-SMS-010-CANONICAL-SET-DRIFT-001
 # GAMP-SCOPE: contract test; the schema's closed canonical set vs what the producer publishes
 #
 # THE SCHEMA'S `canonicalCollections` LIST AND THE PRODUCER'S PUBLISHED COLLECTIONS
