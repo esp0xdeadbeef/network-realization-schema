@@ -477,6 +477,69 @@ let
     in
     builtins.deepSeq [ _unknown (builtins.map checkCollection names) ] true;
 
+  # FS-267-HDS-010-SDS-010-SMS-010: every published runtime target states the
+  # ROLES IT HOLDS, as a set. A target that is both a core and an overlay
+  # terminator has to say so; a scalar can only name one, so whichever function
+  # lost the name stopped being addressable downstream and the renderer had to
+  # infer it back from a whole-node fact blob.
+  #
+  # This is the gate that makes the upstream fix land before any renderer can
+  # proceed: a bundle whose targets publish no roles is rejected HERE, at the
+  # schema, instead of being patched over in a renderer.
+  validateRuntimeTargetRoles =
+    canonical:
+    let
+      declaredRoles = schema.runtimeTargetRoles;
+      entries =
+        let
+          raw = canonical.canonicalRuntimeTargets or null;
+        in
+        if builtins.isAttrs raw && builtins.hasAttr "targets" raw then raw.targets
+        else if builtins.isList raw then raw
+        else [ ];
+      checkOne =
+        entry:
+        let
+          target = entry.target or "<unnamed>";
+          roles = entry.roles or null;
+          context = "/canonical/canonicalRuntimeTargets/${target}/roles";
+        in
+        if !(builtins.isAttrs roles) then
+          fail "NR_RUNTIME_TARGET_ROLES_MISSING" context
+            "runtime target '${target}' publishes no role record; expected { ${declaredRoles.primaryField} = <role>; ${declaredRoles.holdsField} = [ <role> ... ]; } so a co-located target can state every role it holds"
+        else
+          let
+            primary = roles.${declaredRoles.primaryField} or null;
+            holds = roles.${declaredRoles.holdsField} or null;
+            uniqueHolds = builtins.foldl' (acc: r: if builtins.elem r acc then acc else acc ++ [ r ]) [ ] holds;
+            sortedUnique =
+              builtins.isList holds
+              && holds == builtins.sort builtins.lessThan uniqueHolds;
+            allStrings = builtins.isList holds && builtins.all builtins.isString holds;
+          in
+          if !(builtins.isString primary) then
+            fail "NR_RUNTIME_TARGET_ROLES_INVALID" context
+              "runtime target '${target}' role record has no string '${declaredRoles.primaryField}'"
+          else if !(builtins.isList holds) then
+            fail "NR_RUNTIME_TARGET_ROLES_INVALID" context
+              "runtime target '${target}' role record has no list '${declaredRoles.holdsField}'"
+          else if holds == [ ] then
+            fail "NR_RUNTIME_TARGET_ROLES_INVALID" context
+              "runtime target '${target}' holds no roles"
+          else if !allStrings then
+            fail "NR_RUNTIME_TARGET_ROLES_INVALID" context
+              "runtime target '${target}' role set contains a non-string"
+          else if !sortedUnique then
+            fail "NR_RUNTIME_TARGET_ROLES_INVALID" context
+              "runtime target '${target}' role set must be sorted and unique (${declaredRoles.invariants})"
+          else if !(builtins.elem primary holds) then
+            fail "NR_RUNTIME_TARGET_ROLES_INVALID" context
+              "runtime target '${target}' primary role '${primary}' is not in its role set ${builtins.toJSON holds}"
+          else
+            true;
+    in
+    builtins.deepSeq (builtins.map checkOne entries) true;
+
   # FS-167/FS-168: verifying an artifact is not the place to recompute hashes
   # the producer already derived from the same content. `expectedIdentity` lets a
   # caller that just built the bundle hand its identity over instead of forcing a
@@ -715,8 +778,15 @@ let
                   # Category entries are dotted keys: `deployment.hosts.router`
                   # names the `hosts` fact. Compare on the segment after the
                   # category name, which is the fact the shape governs.
+                  # `"\\."`, not `"\."`: a lone backslash is not a Nix escape, so
+                  # `"\."` collapses to a bare `.`, which is a zero-width regex
+                  # match. `builtins.split` then splits between EVERY character
+                  # and yields only empty strings, so `fact` never equalled a real
+                  # name and every dotted key under a shaped category was reported
+                  # unknown. That made this check unusable to enable -- which is
+                  # how it stayed computed-but-unforced.
                   parts = builtins.filter builtins.isString (
-                    builtins.split "\." field
+                    builtins.split "\\." field
                   );
                   rest = if parts == [ ] then [ ] else builtins.tail parts;
                   fact = if rest == [ ] then field else builtins.head rest;
@@ -763,6 +833,7 @@ let
         _kind
         _revision
         _categories
+        _categoryShape
         _sidecars
         _authority
         _protected
@@ -916,6 +987,7 @@ in
     schemaSetIdentity
     validateBundle
     validateCanonical
+    validateRuntimeTargetRoles
     validatePlatformBinding
     validatePlatformBindingCanonical
     validateScope

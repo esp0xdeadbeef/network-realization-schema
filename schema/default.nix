@@ -133,12 +133,67 @@
   #
   # Consumers: lib.duplicateRows / lib.assertNoDuplicates take one of these lists as `keyOf`.
   canonicalIdentities = {
-    canonicalRoutes = [ "target" "family" "dst" "gateway" "tableId" "metric" ];
-    canonicalInterfaces = [ "target" "name" ];
+    canonicalRoutes = [
+      "target"
+      "family"
+      "dst"
+      "gateway"
+      "tableId"
+      "metric"
+    ];
+    canonicalInterfaces = [
+      "target"
+      "name"
+    ];
     canonicalOverlays = [ "name" ];
     canonicalRuntimeTargets = [ "target" ];
-    canonicalSites = [ "enterprise" "site" ];
-    canonicalForwarding = [ "target" "relation" ];
+    canonicalSites = [
+      "enterprise"
+      "site"
+    ];
+    canonicalForwarding = [
+      "target"
+      "relation"
+    ];
+  };
+
+  # THE ROLES A RUNTIME TARGET HOLDS, AS A SET.
+  #
+  # A target is not always one thing. A node that terminates an overlay is also a
+  # core; a router that forwards for a tenant is also a policy point. The scalar
+  # `role` the producer used to publish could state exactly one of those, so a
+  # co-located function had to be expressed by picking a winner -- and whichever
+  # function lost its name stopped being addressable by the layers that key on it
+  # (renderer role selection, policy defaults, host-facing classification).
+  #
+  # This record makes co-location expressible instead of forcing a choice:
+  #
+  #   roles = {
+  #     primary = "core";                 # the role the node is modelled AS
+  #     holds = [ "core" "overlay-terminator" ];   # every role it holds
+  #   }
+  #
+  # `holds` is the authority. It is set-valued, sorted and unique, and it always
+  # contains `primary`, so a consumer that needs one name reads `primary` and a
+  # consumer that must know everything it holds reads `holds`. `primary` is not a
+  # fallback for a missing `holds` -- a target that publishes one without the
+  # other is invalid, because that is how a scalar sneaks back in.
+  runtimeTargetRoles = {
+    revision = "network-runtime-target-roles/v1";
+    owningItem = "FS-267-HDS-010-SDS-010-SMS-010";
+    field = "roles";
+    primaryField = "primary";
+    holdsField = "holds";
+    # Sorted, unique, non-empty, and `primary` is a member.
+    invariants = [
+      "holds-sorted"
+      "holds-unique"
+      "holds-non-empty"
+      "primary-in-holds"
+    ];
+    # The producer may not publish the bare scalar any more: a consumer that
+    # reads `role` would silently see only one of the held roles.
+    forbiddenLegacyFields = [ "role" ];
   };
 
   attachmentSurface = {
@@ -220,6 +275,22 @@
           # Per-host facts, mirroring the CPM's
           # deployment.hosts.<host>.bridgeNetworks and .uplinks.
           "hosts"
+          # The explicit VM guest-NIC set for a target, keyed by host:
+          # `deployment.vmTargets.<host> = { explicitNicSet; expectedNicCount; nics; }`
+          # (FS-982-HDS-010-SDS-010-SMS-130).
+          #
+          # Without a named shape here the fact had nowhere legitimate to live, so
+          # a producer that needed to emit a NIC's identity wrote it somewhere the
+          # schema did not govern -- exactly the hole the comment above describes
+          # for `endpointAssignment`. The concrete cost was a VM whose QEMU NICs
+          # carry no stable MAC: the renderer emitted a NIC with no `mac=`, the
+          # host patched the address in with an `ip link set` oneshot after boot,
+          # and every layer reported success. Naming the fact is what lets the
+          # stable-identity requirement below be enforced instead of bypassed.
+          "vmTargets"
+          # The host bridge each container interface attaches to, for a
+          # container-hosted target that has no VM NICs: `containerTargets.<host>`.
+          "containerTargets"
         ];
       };
     };
