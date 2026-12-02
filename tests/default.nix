@@ -23,7 +23,10 @@ let
   withCoverageAndIdentity =
     bundle:
     let
-      withoutIdentities = builtins.removeAttrs bundle [ "bundleIdentity" "coverageIdentity" ];
+      withoutIdentities = builtins.removeAttrs bundle [
+        "bundleIdentity"
+        "coverageIdentity"
+      ];
       withCoverage = withoutIdentities // {
         coverageIdentity = schema.computeCoverageIdentity withoutIdentities;
       };
@@ -87,7 +90,9 @@ let
       network = validBundle.network // {
         data = {
           control_plane_model = {
-            data = validBundle.network.data // { invented = true; };
+            data = validBundle.network.data // {
+              invented = true;
+            };
             version = 1;
           };
         };
@@ -127,8 +132,8 @@ let
   duplicateCoverage = withBundleIdentity (
     validBundle
     // {
-      upstreamCoverage = schema.canonicalCoverageRows validBundle
-        ++ schema.canonicalCoverageRows validBundle;
+      upstreamCoverage =
+        schema.canonicalCoverageRows validBundle ++ schema.canonicalCoverageRows validBundle;
     }
   );
 
@@ -193,6 +198,43 @@ let
     }
   );
 
+  # FS-982-HDS-010-SDS-010-SMS-130: `deployment` admits a closed set of facts.
+  # A fact the schema does not name is an invented one: a producer that needed a
+  # home for VM-NIC identity once had none, so it wrote the MAC somewhere the
+  # schema did not govern and a host patched the NIC at runtime instead. The
+  # shape check existed for exactly this and was never forced, so any bag
+  # validated. This case pins the check to live.
+  unknownDeploymentFact = withBindingIdentity (
+    validBinding
+    // {
+      categories = validBinding.categories // {
+        deployment = validBinding.categories.deployment // {
+          inventedDeploymentFact = { };
+        };
+      };
+    }
+  );
+
+  # The facts the producer actually emits must be admitted, or the closed set
+  # is unusable and gets bypassed. `vmTargets` carries the explicit VM NIC set
+  # (`explicitNicSet`/`expectedNicCount`/`nics`); `containerTargets` carries the
+  # host bridge per container interface for a container-hosted target.
+  acceptedDeploymentFacts = withBindingIdentity (
+    validBinding
+    // {
+      categories = validBinding.categories // {
+        deployment = validBinding.categories.deployment // {
+          vmTargets.router = {
+            explicitNicSet = true;
+            expectedNicCount = 1;
+            nics = [ ];
+          };
+          containerTargets.router.interfaceBridges.wan = "br-fixture";
+        };
+      };
+    }
+  );
+
   bindingProtectedMaterial = withBindingIdentity (
     validBinding
     // {
@@ -208,11 +250,9 @@ let
 
   # FS-161-HDS-010-SDS-010-SMS-030 negatives
 
-  bindingSchemaInvalid =
-    (builtins.removeAttrs validBinding [ "kind" ])
-    // {
-      bindingIdentity = schema.computeBindingIdentity (builtins.removeAttrs validBinding [ "kind" ]);
-    };
+  bindingSchemaInvalid = (builtins.removeAttrs validBinding [ "kind" ]) // {
+    bindingIdentity = schema.computeBindingIdentity (builtins.removeAttrs validBinding [ "kind" ]);
+  };
 
   bindingTargetMismatch = (
     builtins.removeAttrs validBinding [ "bindingIdentity" ]
@@ -294,12 +334,28 @@ let
     (fails (schema.validatePlatformBinding stackedSidecar))
     (fails (schema.validateBundle digestMismatch))
     (fails (schema.validatePlatformBinding unknownCategory))
+    (fails (schema.validatePlatformBinding unknownDeploymentFact))
+    (succeeds (schema.validatePlatformBinding acceptedDeploymentFacts))
     (fails (schema.validatePlatformBinding bindingProtectedMaterial))
     (fails (schema.validatePlatformBinding bindingSchemaInvalid))
-    (fails (schema.validatePlatformBindingCanonical bindingTargetMismatch { bundleIdentity = validBundle.bundleIdentity; expectedTarget = "nixos"; }))
-    (fails (schema.validatePlatformBindingCanonical bindingReferenceMissing { bundleIdentity = validBundle.bundleIdentity; network.data = { }; }))
-    (fails (schema.validatePlatformBindingCanonical bindingBundleIdentityMismatch staleBundleForIdentity))
-    (succeeds (schema.validatePlatformBindingCanonical validBinding (validBundle // { expectedTarget = "nixos"; })))
+    (fails (
+      schema.validatePlatformBindingCanonical bindingTargetMismatch {
+        bundleIdentity = validBundle.bundleIdentity;
+        expectedTarget = "nixos";
+      }
+    ))
+    (fails (
+      schema.validatePlatformBindingCanonical bindingReferenceMissing {
+        bundleIdentity = validBundle.bundleIdentity;
+        network.data = { };
+      }
+    ))
+    (fails (
+      schema.validatePlatformBindingCanonical bindingBundleIdentityMismatch staleBundleForIdentity
+    ))
+    (succeeds (
+      schema.validatePlatformBindingCanonical validBinding (validBundle // { expectedTarget = "nixos"; })
+    ))
     (
       builtins.length (
         schema.paths.pathsFor {
