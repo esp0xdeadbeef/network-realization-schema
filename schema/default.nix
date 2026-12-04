@@ -77,6 +77,15 @@
       # here is the change that lets the producer publish the plan and the renderer
       # become a syntax mapping.
       "canonicalPolicyRules"
+      # THE FIREWALL RULE SET, INCLUDING THE RUNTIME-DEFERRED FORM.
+      #
+      # The renderer decided which rules exist (`firewall/policy/**`, 15 modules,
+      # 1 992 LOC): access/core/selector policy, NAT, service NAT, relation pairs.
+      # A rule whose address is only known at runtime -- dynamic public IPv4/IPv6 --
+      # must stay expressible, so the collection carries `runtimeAddressSets` and a
+      # rule may name one instead of an address. That is a modelled deferral, not a
+      # renderer decision.
+      "canonicalFirewallRules"
       "canonicalRoutes"
       "canonicalRuntimeTargets"
       "canonicalSites"
@@ -116,6 +125,7 @@
         "canonicalInterfaces"
         "canonicalOverlays"
         "canonicalPolicyRules"
+        "canonicalFirewallRules"
         "canonicalRoutes"
         "canonicalRuntimeTargets"
         "canonicalSites"
