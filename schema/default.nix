@@ -60,6 +60,23 @@
       "canonicalForwarding"
       "canonicalInterfaces"
       "canonicalOverlays"
+      # THE RULE PLAN IS A CANONICAL COLLECTION, AND ITS ABSENCE WAS THE GAP.
+      #
+      # `CanonicalRoutes` carries destinations and tables; nothing carried the
+      # *ordered rule set* that selects a table. So every renderer constructed the
+      # rules itself, and the ordering constraints that are policy (a tenant scope
+      # before its lanes, a suppress-main before its lookup, which ingress carries a
+      # scope) lived in renderer code -- measured in network-renderer-nixos:
+      #
+      #   policy-routing/rule-source-scope.nix  `if isReturnSideInterface … then emptyScope`
+      #   policy-routing/dynamic-rules.nix      `suppressPrefixLength = 0`
+      #   policy-routing/aggregate.nix          `destinationScopedRules ++ sourceScopedRules`
+      #
+      # A policy rule is model meaning, not target mechanics, and the closed set is
+      # where a collection is admitted (see the comment below this list). Naming it
+      # here is the change that lets the producer publish the plan and the renderer
+      # become a syntax mapping.
+      "canonicalPolicyRules"
       "canonicalRoutes"
       "canonicalRuntimeTargets"
       "canonicalSites"
@@ -98,6 +115,7 @@
         "canonicalForwarding"
         "canonicalInterfaces"
         "canonicalOverlays"
+        "canonicalPolicyRules"
         "canonicalRoutes"
         "canonicalRuntimeTargets"
         "canonicalSites"
