@@ -1,0 +1,14 @@
+# Trace-id citation debt this repository currently carries.
+# Generated: TRACE_ID_CHAINS_BASELINE_UPDATE=1 bash tests/test-trace-id-chains.sh
+# The count must move only with this file, in the same change: see the test header.
+# FS-172-HDS-020-SDS-010-SMS-010 boundary audit: the audit's own header abbreviates
+# the FS-172-HDS-020-SDS-010-SMS-030 and FS-172-HDS-020-SDS-010-SMS-010 citations five
+# times, in its comment header and one diagnostic string in
+# tests/lib/boundary-manifest.sh. The file is shared byte-for-byte with the other
+# network-* repositories, and the fleet pins those five there instead of rewriting
+# them per repository. The production citation in boundary/consumed-paths.nix was
+# rewritten to its full chain in this same change -- which is why the pin below is 5.
+BARE=5
+PARTIAL=0
+SHORTHAND=0
+WRAPPED=0
