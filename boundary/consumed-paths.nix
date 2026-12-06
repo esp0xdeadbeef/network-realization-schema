@@ -16,6 +16,11 @@
 # accounting to be recomputable "from the bundle's own network content", which is
 # the `network.data` entry below.
 #
+# canonicalPolicyRules and canonicalFirewallRules are not declared here because
+# the closed set does not admit them: the producer does not publish them yet
+# (FS-167-HDS-010-SDS-010-SMS-010, canonical set drift). A declaration for a
+# collection the schema rejects would be a dead grant.
+#
 # Entries are EXACT dotted pointers with the FS row that grants each one, e.g.
 #
 #   { pointer = "canonicalInterfaces.identity.name"; fs = "FS-310-HDS-040-SDS-010-SMS-100"; }
@@ -30,9 +35,7 @@
   # the closed set admits; a collection outside the set is still refused with
   # NR_SCHEMA_SHAPE_INVALID, and the collection's content is not policed here --
   # content-level claims belong to the consumer that fails closed on a missing
-  # field. The two pending names in the closed set are declared for the same
-  # reason: a bundle that carries them must validate, and the set (not the
-  # producer) is the size bound.
+  # field.
   {
     pointer = "canonical.canonicalForwarding";
     fs = "FS-173-HDS-010-SDS-010-SMS-050";
@@ -47,16 +50,6 @@
     pointer = "canonical.canonicalOverlays";
     fs = "FS-173-HDS-010-SDS-010-SMS-050";
     why = "the published overlay collection; the schema validates its presence and shape, it does not select an overlay";
-  }
-  {
-    pointer = "canonical.canonicalPolicyRules";
-    fs = "FS-173-HDS-010-SDS-010-SMS-050";
-    why = "the published ordered policy-rule plan; the schema validates its presence and shape, it does not author a rule";
-  }
-  {
-    pointer = "canonical.canonicalFirewallRules";
-    fs = "FS-173-HDS-010-SDS-010-SMS-050";
-    why = "the published firewall rule set, including the runtime-deferred address sets; the schema validates its presence and shape, it does not decide policy";
   }
   {
     pointer = "canonical.canonicalRoutes";

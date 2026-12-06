@@ -12,9 +12,10 @@
 # where a collection the producer publishes -- and the schema does not list -- is
 # dropped. It is dropped at construction, from a bundle that still validates, so
 # every renderer downstream receives a bundle that looks complete and is missing
-# published facts. Measured: the producer publishes `canonicalForwarding` and
-# `canonicalOverlays`; the schema lists neither, and lists `canonicalWireGuard`
-# and `canonicalNebula`, which the producer no longer publishes.
+# published facts. Measured today: the producer publishes `canonicalForwarding`,
+# `canonicalInterfaces`, `canonicalOverlays`, `canonicalRoutes`,
+# `canonicalRuntimeTargets`, and `canonicalSites`, and the schema lists the same
+# six (FS-167-HDS-010-SDS-010-SMS-010 canonical set drift).
 #
 # WHAT THIS PROVES
 # ----------------

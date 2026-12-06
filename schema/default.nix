@@ -50,42 +50,31 @@
     #   - omitting one the producer emits makes validateCanonical reject the
     #     bundle with NR_SCHEMA_SHAPE_INVALID, so no renderer ever sees it.
     #
-    # Last reconciled 2026-11-25 against
-    # network-control-plane-model@6d7f7ad over every network-labs example: the
+    # Last reconciled against
+    # network-control-plane-model@76ee1d0 over every network-labs example: the
     # producer publishes exactly these six. `canonicalNebula` and
     # `canonicalWireGuard` were removed here because nothing publishes them --
     # overlay material rides `canonicalOverlays`, and per-provider carriage is a
     # renderer mapping of that record, not a separate collection.
+    #
+    # canonicalPolicyRules and canonicalFirewallRules are NOT in this set yet.
+    # The GAMP rows that own them (FS-310-HDS-040-SDS-010-SMS-101) say the
+    # producer publishes the ordered policy plan and the firewall rule set; until
+    # that producer change lands, a name here is a canonical path with no upstream
+    # authority, which FS-167 forbids. The realization-layer contract tracks both
+    # as pending (`required = false`) and the model test proves the projection
+    # under a schema fixture that admits them. The schema change that admits each
+    # collection and the producer change that publishes it land together.
+    #
+    # This list is checked in both directions by
+    # tests/FS-167-HDS-010-SDS-010-SMS-010-canonical-set-drift.sh against a live
+    # producer evaluation. A name the producer never emits is dead contract; a
+    # producer collection this list omits is rejected with
+    # NR_SCHEMA_SHAPE_INVALID, so no renderer ever sees it.
     canonicalCollections = [
       "canonicalForwarding"
       "canonicalInterfaces"
       "canonicalOverlays"
-      # THE RULE PLAN IS A CANONICAL COLLECTION, AND ITS ABSENCE WAS THE GAP.
-      #
-      # `CanonicalRoutes` carries destinations and tables; nothing carried the
-      # *ordered rule set* that selects a table. So every renderer constructed the
-      # rules itself, and the ordering constraints that are policy (a tenant scope
-      # before its lanes, a suppress-main before its lookup, which ingress carries a
-      # scope) lived in renderer code -- measured in network-renderer-nixos:
-      #
-      #   policy-routing/rule-source-scope.nix  `if isReturnSideInterface … then emptyScope`
-      #   policy-routing/dynamic-rules.nix      `suppressPrefixLength = 0`
-      #   policy-routing/aggregate.nix          `destinationScopedRules ++ sourceScopedRules`
-      #
-      # A policy rule is model meaning, not target mechanics, and the closed set is
-      # where a collection is admitted (see the comment below this list). Naming it
-      # here is the change that lets the producer publish the plan and the renderer
-      # become a syntax mapping.
-      "canonicalPolicyRules"
-      # THE FIREWALL RULE SET, INCLUDING THE RUNTIME-DEFERRED FORM.
-      #
-      # The renderer decided which rules exist (`firewall/policy/**`, 15 modules,
-      # 1 992 LOC): access/core/selector policy, NAT, service NAT, relation pairs.
-      # A rule whose address is only known at runtime -- dynamic public IPv4/IPv6 --
-      # must stay expressible, so the collection carries `runtimeAddressSets` and a
-      # rule may name one instead of an address. That is a modelled deferral, not a
-      # renderer decision.
-      "canonicalFirewallRules"
       "canonicalRoutes"
       "canonicalRuntimeTargets"
       "canonicalSites"
@@ -124,8 +113,6 @@
         "canonicalForwarding"
         "canonicalInterfaces"
         "canonicalOverlays"
-        "canonicalPolicyRules"
-        "canonicalFirewallRules"
         "canonicalRoutes"
         "canonicalRuntimeTargets"
         "canonicalSites"

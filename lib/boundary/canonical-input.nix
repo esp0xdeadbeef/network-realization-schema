@@ -20,8 +20,6 @@
   canonicalForwarding = canonical.canonicalForwarding or null;
   canonicalInterfaces = canonical.canonicalInterfaces or null;
   canonicalOverlays = canonical.canonicalOverlays or null;
-  canonicalPolicyRules = canonical.canonicalPolicyRules or null;
-  canonicalFirewallRules = canonical.canonicalFirewallRules or null;
   canonicalRoutes = canonical.canonicalRoutes or null;
   canonicalRuntimeTargets = canonical.canonicalRuntimeTargets or null;
   canonicalSites = canonical.canonicalSites or null;

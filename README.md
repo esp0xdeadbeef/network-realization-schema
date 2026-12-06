@@ -61,10 +61,13 @@ The initial implementation publishes:
 - `network-realization/v1` for canonical realization bundles;
 
 the bundle's platform-neutral network content in the optional `canonical`
-section (`canonicalInterfaces`, `canonicalRoutes`, `canonicalSites`,
-`canonicalRuntimeTargets`, `canonicalWireGuard`, `canonicalNebula`), which is
-how a renderer maps canonical objects without reading the control-plane model
-the bundle wraps;
+section (`canonicalForwarding`, `canonicalInterfaces`, `canonicalOverlays`,
+`canonicalRoutes`, `canonicalRuntimeTargets`, `canonicalSites`), which is how a
+renderer maps canonical objects without reading the control-plane model the bundle
+wraps. `canonicalPolicyRules` and `canonicalFirewallRules` are tracked as pending
+producer work (FS-310) and are not in the closed set until the producer publishes
+them; a name without a producer is a canonical path with no upstream authority
+(FS-167).
 - `network-platform-binding/v1` for one normalized target binding bundle
   whose permitted categories are interface identity, deployment,
   secret-delivery, lifecycle, and backend mechanics;
