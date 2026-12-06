@@ -1,6 +1,11 @@
 let
   schema = import ../schema/default.nix;
   paths = import ./paths.nix;
+  # FS-172-HDS-020-SDS-010-SMS-010: the one production reader of the validated
+  # bundle's canonical section. Every `canonical.<collection>` access the schema
+  # performs is spelled here, so `boundary/consumed-paths.nix` names exactly the
+  # paths this validator reads and the path audit can see each one.
+  canonicalInput = import ./boundary/canonical-input.nix;
 
   isNonEmptyString = value: builtins.isString value && value != "";
 
@@ -422,6 +427,12 @@ let
         else
           fail "NR_SCHEMA_SHAPE_INVALID" "/canonical"
             "unknown canonical collections ${builtins.toJSON unknown}";
+      # FS-172-HDS-020-SDS-010-SMS-010: collections are read through the one
+      # boundary reader, by name, instead of `canonical.${name}`. An unknown
+      # name is still refused by `_unknown`; this list only narrows the shape
+      # check to the names the closed set admits.
+      published = canonicalInput { inherit canonical; };
+      known = builtins.filter (name: builtins.elem name schema.bundle.canonicalCollections) names;
       checkCollection =
         name:
         let
@@ -464,18 +475,18 @@ let
           # `{ sites = { oops = 1; }; }` -- a scalar one wrapper down; "every
           # leaf must be an attribute set" REJECTED `{ dst = "..."; }`. Neither
           # is a rule the data supports.
-          _isList = builtins.isList canonical.${name};
-          _isAttrs = builtins.isAttrs canonical.${name};
+          _isList = builtins.isList published.${name};
+          _isAttrs = builtins.isAttrs published.${name};
           _shape =
             if _isList || _isAttrs then
               true
             else
               fail "NR_SCHEMA_SHAPE_INVALID" path
-                "expected a list or an attribute set, found a ${builtins.typeOf canonical.${name}}";
+                "expected a list or an attribute set, found a ${builtins.typeOf published.${name}}";
         in
         _shape;
     in
-    builtins.deepSeq [ _unknown (builtins.map checkCollection names) ] true;
+    builtins.deepSeq [ _unknown (builtins.map checkCollection known) ] true;
 
   # FS-267-HDS-010-SDS-010-SMS-010: every published runtime target states the
   # ROLES IT HOLDS, as a set. A target that is both a core and an overlay
@@ -490,9 +501,10 @@ let
     canonical:
     let
       declaredRoles = schema.runtimeTargetRoles;
+      published = canonicalInput { inherit canonical; };
       entries =
         let
-          raw = canonical.canonicalRuntimeTargets or null;
+          raw = published.canonicalRuntimeTargets;
         in
         if builtins.isAttrs raw && builtins.hasAttr "targets" raw then raw.targets
         else if builtins.isList raw then raw
