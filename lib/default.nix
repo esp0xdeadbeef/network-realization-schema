@@ -415,12 +415,30 @@ let
   # canonical collections is still a valid bundle. It is not, however, a bundle
   # a peer renderer can map, which is why the renderer-boundary check lives in
   # the renderer that consumes the field.
-  validateCanonical =
-    value:
+  #
+  # THE CLOSED SET IS A PARAMETER, AND THE DEFAULT IS THIS SCHEMA'S OWN.
+  #
+  # It used to be read straight from the module-level `schema`, which is the file
+  # on disk. That made the set un-injectable, and a fixture that admitted a
+  # *pending* collection had no way to say so: the realization layer's
+  # FS-310-HDS-040-SDS-010-SMS-101 test patches `schema.schema.bundle` so the
+  # projection carries a collection the producer does not publish yet, and its
+  # patched set reached the projection but not this validator -- so the test
+  # passed only while the pinned schema happened to name the collection, and went
+  # red the moment the closed set was reconciled with the producer
+  # (`NR_SCHEMA_SHAPE_INVALID: /canonical: unknown canonical collections
+  # ["canonicalFirewallRules"]`).
+  #
+  # A fixture is not an authority, so this does not widen anything: the exported
+  # default is still this schema's set, and only a caller that deliberately passes
+  # its own list -- a fixture, or a downstream validator built on a projected
+  # schema -- can admit more. `validateCanonical` keeps its old signature.
+  validateCanonicalWithCollections =
+    collections: value:
     let
       canonical = requireAttrs "NR_SCHEMA_SHAPE_INVALID" "/canonical" value;
       names = builtins.attrNames canonical;
-      unknown = builtins.filter (name: !(builtins.elem name schema.bundle.canonicalCollections)) names;
+      unknown = builtins.filter (name: !(builtins.elem name collections)) names;
       _unknown =
         if unknown == [ ] then
           true
@@ -432,7 +450,7 @@ let
       # name is still refused by `_unknown`; this list only narrows the shape
       # check to the names the closed set admits.
       published = canonicalInput { inherit canonical; };
-      known = builtins.filter (name: builtins.elem name schema.bundle.canonicalCollections) names;
+      known = builtins.filter (name: builtins.elem name collections) names;
       checkCollection =
         name:
         let
@@ -487,6 +505,8 @@ let
         _shape;
     in
     builtins.deepSeq [ _unknown (builtins.map checkCollection known) ] true;
+
+  validateCanonical = validateCanonicalWithCollections schema.bundle.canonicalCollections;
 
   # FS-267-HDS-010-SDS-010-SMS-010: every published runtime target states the
   # ROLES IT HOLDS, as a set. A target that is both a core and an overlay
@@ -563,7 +583,15 @@ let
     validateBundleWith { inherit bundle; };
 
   validateBundleWith =
-    { bundle, expectedIdentity ? computeBundleIdentity bundle }:
+    # `canonicalCollections` is the same seam as `validateCanonicalWithCollections`:
+    # the default is this schema set, and only a caller that deliberately passes a
+    # list can admit a collection this schema does not name yet (a fixture proving
+    # a pending projection). Without it, patching `schema.schema.bundle` reached
+    # the projection but every validator re-applied the on-disk set.
+    { bundle
+    , expectedIdentity ? computeBundleIdentity bundle
+    , canonicalCollections ? schema.bundle.canonicalCollections
+    }:
     let
       candidate = requireAttrs "NR_SCHEMA_SHAPE_INVALID" "/" bundle;
       kind = requireString "NR_SCHEMA_SHAPE_INVALID" "/kind" (candidate.kind or null);
@@ -685,7 +713,10 @@ let
           fail "NR_COVERAGE_IDENTITY_MISMATCH" "/coverageIdentity"
             "recomputed accounting disagrees with the delivered coverage identity";
       _canonical =
-        if candidate ? canonical then validateCanonical candidate.canonical else true;
+        if candidate ? canonical then
+          validateCanonicalWithCollections canonicalCollections candidate.canonical
+        else
+          true;
     in
     builtins.deepSeq
       [
@@ -999,6 +1030,7 @@ in
     schemaSetIdentity
     validateBundle
     validateCanonical
+    validateCanonicalWithCollections
     validateRuntimeTargetRoles
     validatePlatformBinding
     validatePlatformBindingCanonical
