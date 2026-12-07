@@ -450,6 +450,14 @@ let
       # name is still refused by `_unknown`; this list only narrows the shape
       # check to the names the closed set admits.
       published = canonicalInput { inherit canonical; };
+      # THE READER NAMES THIS SCHEMA SET, SO A CALLER-ADMITTED NAME IS READ HERE.
+      # `canonicalInput` is the one production reader and it names exactly the
+      # collections the schema admits, by design -- so a collection a caller passed
+      # in through `collections` is, by definition, absent from it. Falling back to
+      # the value already in hand for that name keeps the shape check honest for
+      # the names the caller widened the set with, without adding an accessor for a
+      # collection no schema names.
+      valueOf = name: if published ? ${name} then published.${name} else canonical.${name} or null;
       known = builtins.filter (name: builtins.elem name collections) names;
       checkCollection =
         name:
@@ -493,14 +501,15 @@ let
           # `{ sites = { oops = 1; }; }` -- a scalar one wrapper down; "every
           # leaf must be an attribute set" REJECTED `{ dst = "..."; }`. Neither
           # is a rule the data supports.
-          _isList = builtins.isList published.${name};
-          _isAttrs = builtins.isAttrs published.${name};
+          collection = valueOf name;
+          _isList = builtins.isList collection;
+          _isAttrs = builtins.isAttrs collection;
           _shape =
             if _isList || _isAttrs then
               true
             else
               fail "NR_SCHEMA_SHAPE_INVALID" path
-                "expected a list or an attribute set, found a ${builtins.typeOf published.${name}}";
+                "expected a list or an attribute set, found a ${builtins.typeOf collection}";
         in
         _shape;
     in
