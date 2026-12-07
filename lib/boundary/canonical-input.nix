@@ -20,6 +20,10 @@
   canonicalForwarding = canonical.canonicalForwarding or null;
   canonicalInterfaces = canonical.canonicalInterfaces or null;
   canonicalOverlays = canonical.canonicalOverlays or null;
+  # FS-310-HDS-040-SDS-010-SMS-101: the ordered policy rule plan. Read here by
+  # name, like every other collection in the closed set, so the path audit sees
+  # the read and `boundary/consumed-paths.nix` declares it.
+  canonicalPolicyRules = canonical.canonicalPolicyRules or null;
   canonicalRoutes = canonical.canonicalRoutes or null;
   canonicalRuntimeTargets = canonical.canonicalRuntimeTargets or null;
   canonicalSites = canonical.canonicalSites or null;

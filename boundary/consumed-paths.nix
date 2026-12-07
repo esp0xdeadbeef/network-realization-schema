@@ -16,8 +16,10 @@
 # accounting to be recomputable "from the bundle's own network content", which is
 # the `network.data` entry below.
 #
-# canonicalPolicyRules and canonicalFirewallRules are not declared here because
-# the closed set does not admit them: the producer does not publish them yet
+# canonicalPolicyRules IS declared (FS-310-HDS-040-SDS-010-SMS-101): the producer
+# publishes it, the closed set admits it, and `lib/boundary/canonical-input.nix`
+# reads it by name. canonicalFirewallRules is still not declared because the
+# closed set does not admit it: the producer does not publish it yet
 # (FS-167-HDS-010-SDS-010-SMS-010, canonical set drift). A declaration for a
 # collection the schema rejects would be a dead grant.
 #
@@ -50,6 +52,11 @@
     pointer = "canonical.canonicalOverlays";
     fs = "FS-173-HDS-010-SDS-010-SMS-050";
     why = "the published overlay collection; the schema validates its presence and shape, it does not select an overlay";
+  }
+  {
+    pointer = "canonical.canonicalPolicyRules";
+    fs = "FS-310-HDS-040-SDS-010-SMS-101";
+    why = "the published ordered policy rule plan; the schema validates its presence and shape, it does not decide which table an ingress selects";
   }
   {
     pointer = "canonical.canonicalRoutes";

@@ -57,14 +57,22 @@
     # overlay material rides `canonicalOverlays`, and per-provider carriage is a
     # renderer mapping of that record, not a separate collection.
     #
-    # canonicalPolicyRules and canonicalFirewallRules are NOT in this set yet.
-    # The GAMP rows that own them (FS-310-HDS-040-SDS-010-SMS-101) say the
-    # producer publishes the ordered policy plan and the firewall rule set; until
-    # that producer change lands, a name here is a canonical path with no upstream
-    # authority, which FS-167 forbids. The realization-layer contract tracks both
+    # canonicalPolicyRules IS in this set (FS-310-HDS-040-SDS-010-SMS-101).
+    # `CanonicalRoutes` carried destinations and tables; nothing carried the
+    # ordered rule set that selects a table, so every renderer built it -- and
+    # those lines decided which policy exists. network-control-plane-model now
+    # publishes the plan (`src/cpm/canonical-policy-rules.nix`), the renderer
+    # maps it one-to-one instead of constructing it, and this name is what admits
+    # it through the projection. The producer change and this one land together:
+    # an emitted collection the set omits is dropped at the projection, and the
+    # renderer then fails closed on a target that carries policy scope.
+    #
+    # canonicalFirewallRules is still NOT in this set. The producer does not
+    # publish it yet, so a name here would be a canonical path with no upstream
+    # authority, which FS-167 forbids. The realization-layer contract tracks it
     # as pending (`required = false`) and the model test proves the projection
-    # under a schema fixture that admits them. The schema change that admits each
-    # collection and the producer change that publishes it land together.
+    # under a schema fixture that admits it; the schema change that admits it
+    # lands with the producer change that publishes it.
     #
     # This list is checked in both directions by
     # tests/FS-167-HDS-010-SDS-010-SMS-010-canonical-set-drift.sh against a live
@@ -75,6 +83,7 @@
       "canonicalForwarding"
       "canonicalInterfaces"
       "canonicalOverlays"
+      "canonicalPolicyRules"
       "canonicalRoutes"
       "canonicalRuntimeTargets"
       "canonicalSites"
@@ -113,10 +122,18 @@
         "canonicalForwarding"
         "canonicalInterfaces"
         "canonicalOverlays"
+        "canonicalPolicyRules"
         "canonicalRoutes"
         "canonicalRuntimeTargets"
         "canonicalSites"
       ];
+      # FS-310-HDS-040-SDS-010-SMS-101: the policy plan is published here so a
+      # renderer maps `model.canonicalPolicyRules` from the same envelope as the
+      # rest of the collections, instead of reconstructing the slice from
+      # `network.data`. A collection the schema does not name cannot appear in
+      # this list -- the view is built from it -- which is the coupling that keeps
+      # the closed set and the renderer's reachable facts the same set.
+      policyRulesEnvelope = "model.canonicalPolicyRules";
     };
   };
 
