@@ -80,6 +80,7 @@
     # producer collection this list omits is rejected with
     # NR_SCHEMA_SHAPE_INVALID, so no renderer ever sees it.
     canonicalCollections = [
+      "canonicalFirewallRules"
       "canonicalForwarding"
       "canonicalInterfaces"
       "canonicalOverlays"
@@ -119,6 +120,7 @@
       function = "validateRendererInput.structuralView";
       envelope = "model";
       collections = [
+        "canonicalFirewallRules"
         "canonicalForwarding"
         "canonicalInterfaces"
         "canonicalOverlays"
