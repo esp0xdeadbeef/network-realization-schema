@@ -37,14 +37,14 @@ echo ""
 # ---------------------------------------------------------------------------
 # The schema's declared set. It is a plain attribute set, so no flake needed.
 # ---------------------------------------------------------------------------
-declared="$(nix eval --impure --json --expr '
+declared="$(nix eval --no-write-lock-file --impure --json --expr '
   let self = builtins.getEnv "REPO_ROOT"; in
   (import (self + "/schema/default.nix")).bundle.canonicalCollections' \
   --apply 'builtins.sort builtins.lessThan' 2>/dev/null || true)"
 
 if [[ -z "${declared}" ]]; then
   # `--apply` after `--expr` is not portable across nix versions; fall back.
-  declared="$(REPO_ROOT="${repo_root}" nix eval --impure --json --expr '
+  declared="$(REPO_ROOT="${repo_root}" nix eval --no-write-lock-file --impure --json --expr '
     let self = builtins.getEnv "REPO_ROOT"; in
     builtins.sort builtins.lessThan
       (import (self + "/schema/default.nix")).bundle.canonicalCollections' 2>/dev/null || true)"
@@ -77,7 +77,7 @@ if [[ ! -f "${producer_repo}/flake.nix" ]] || [[ ! -f "${example}/intent.nix" ]]
      { producer = toString flake.producerAuditRoots.network-control-plane-model;
        example = toString flake.producerAuditRoots.canonicalExample; }'
   )
-  pinned="$(REPO_ROOT="${repo_root}" nix eval "${nix_expr[@]}" 2>/dev/null || true)"
+  pinned="$(REPO_ROOT="${repo_root}" nix eval --no-write-lock-file "${nix_expr[@]}" 2>/dev/null || true)"
   if [[ -n "${pinned}" ]]; then
     pinned_producer="$(python3 -c 'import json,sys;print(json.loads(sys.argv[1])["producer"])' "${pinned}" 2>/dev/null || true)"
     pinned_example="$(python3 -c 'import json,sys;print(json.loads(sys.argv[1])["example"])' "${pinned}" 2>/dev/null || true)"
@@ -97,7 +97,7 @@ fi
 
 producer_err="$(mktemp)"
 published="$(PRODUCER="${producer_repo}" EXAMPLE="${example}" \
-  nix eval --impure --json --expr '
+  nix eval --no-write-lock-file --impure --json --expr '
     let
       producer = builtins.getEnv "PRODUCER";
       example = builtins.getEnv "EXAMPLE";

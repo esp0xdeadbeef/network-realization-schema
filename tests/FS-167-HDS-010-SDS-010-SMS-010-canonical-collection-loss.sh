@@ -59,7 +59,7 @@ fi
 # ---------------------------------------------------------------------------
 seeded_out="$(
   SCHEMA_REPO="${repo_root}" MODEL_REPO="${model_repo}" \
-  nix eval --impure --json --expr '
+  nix eval --no-write-lock-file --impure --json --expr '
     let
       schemaRepo = builtins.getEnv "SCHEMA_REPO";
       modelRepo = builtins.getEnv "MODEL_REPO";
@@ -144,7 +144,7 @@ unseeded_err="$(mktemp)"
 trap 'rm -f "${unseeded_err}"' EXIT
 unseeded_out="$(
   SCHEMA_REPO="${repo_root}" MODEL_REPO="${model_repo}" \
-  nix eval --impure --json --expr '
+  nix eval --no-write-lock-file --impure --json --expr '
     let
       schemaRepo = builtins.getEnv "SCHEMA_REPO";
       modelRepo = builtins.getEnv "MODEL_REPO";
@@ -211,7 +211,7 @@ if [[ ! -f "${producer_repo}/flake.nix" ]] || [[ ! -f "${example}/intent.nix" ]]
      { producer = toString flake.producerAuditRoots.network-control-plane-model;
        example = toString flake.producerAuditRoots.canonicalExample; }'
   )
-  pinned="$(REPO_ROOT="${repo_root}" nix eval "${nix_expr[@]}" 2>/dev/null || true)"
+  pinned="$(REPO_ROOT="${repo_root}" nix eval --no-write-lock-file "${nix_expr[@]}" 2>/dev/null || true)"
   if [[ -n "${pinned}" ]]; then
     pinned_producer="$(python3 -c 'import json,sys;print(json.loads(sys.argv[1])["producer"])' "${pinned}" 2>/dev/null || true)"
     pinned_example="$(python3 -c 'import json,sys;print(json.loads(sys.argv[1])["example"])' "${pinned}" 2>/dev/null || true)"
@@ -233,7 +233,7 @@ if [[ -f "${producer_repo}/flake.nix" ]] && [[ -f "${example}/intent.nix" ]]; th
   live_out="$(
     SCHEMA_REPO="${repo_root}" MODEL_REPO="${model_repo}" \
     PRODUCER="${producer_repo}" EXAMPLE="${example}" \
-    nix eval --impure --json --expr '
+    nix eval --no-write-lock-file --impure --json --expr '
       let
         schemaRepo = builtins.getEnv "SCHEMA_REPO";
         modelRepo = builtins.getEnv "MODEL_REPO";
