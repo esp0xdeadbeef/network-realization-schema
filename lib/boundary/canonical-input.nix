@@ -17,6 +17,11 @@
 # network meaning.
 { canonical }:
 {
+  # FS-310-HDS-010-SDS-010-SMS-110: the firewall rule set, including the
+  # runtime-deferred address sets. Read here by name, like every other collection
+  # in the closed set, so the path audit sees the read and
+  # `boundary/consumed-paths.nix` declares it.
+  canonicalFirewallRules = canonical.canonicalFirewallRules or null;
   canonicalForwarding = canonical.canonicalForwarding or null;
   canonicalInterfaces = canonical.canonicalInterfaces or null;
   canonicalOverlays = canonical.canonicalOverlays or null;

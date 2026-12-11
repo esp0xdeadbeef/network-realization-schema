@@ -42,17 +42,18 @@
     # these; it may not synthesize a member, and it may not read the model to
     # fill a gap.
     #
-    # This list is checked in both directions by tests/test-canonical-set-drift.sh
-    # against a live producer evaluation, because neither direction is visible
-    # from inside one repository:
+    # This list is checked in both directions by
+    # tests/FS-167-HDS-010-SDS-010-SMS-010-canonical-set-drift.sh against a live
+    # producer evaluation, because neither direction is visible from inside one
+    # repository:
     #   - naming a collection the producer never emits is dead contract (it is
     #     how a rename becomes a half-rename);
     #   - omitting one the producer emits makes validateCanonical reject the
     #     bundle with NR_SCHEMA_SHAPE_INVALID, so no renderer ever sees it.
     #
     # Last reconciled against
-    # network-control-plane-model@76ee1d0 over every network-labs example: the
-    # producer publishes exactly these six. `canonicalNebula` and
+    # network-control-plane-model@1357f20 over every network-labs example: the
+    # producer publishes exactly these eight. `canonicalNebula` and
     # `canonicalWireGuard` were removed here because nothing publishes them --
     # overlay material rides `canonicalOverlays`, and per-provider carriage is a
     # renderer mapping of that record, not a separate collection.
@@ -67,12 +68,14 @@
     # an emitted collection the set omits is dropped at the projection, and the
     # renderer then fails closed on a target that carries policy scope.
     #
-    # canonicalFirewallRules is still NOT in this set. The producer does not
-    # publish it yet, so a name here would be a canonical path with no upstream
-    # authority, which FS-167 forbids. The realization-layer contract tracks it
-    # as pending (`required = false`) and the model test proves the projection
-    # under a schema fixture that admits it; the schema change that admits it
-    # lands with the producer change that publishes it.
+    # canonicalFirewallRules IS in this set (FS-310-HDS-010-SDS-010-SMS-110).
+    # The renderer decided which rules exist (`firewall/policy/**`, 15 modules,
+    # 1 992 LOC): access/core/selector policy, NAT, service NAT, relation pairs.
+    # A rule whose address is only known at runtime -- dynamic public IPv4/IPv6 --
+    # must stay expressible, so the collection carries `runtimeAddressSets` and a
+    # rule may name one instead of an address. network-control-plane-model now
+    # publishes the rule set, and the schema change that admits it lands with
+    # that producer change.
     #
     # This list is checked in both directions by
     # tests/FS-167-HDS-010-SDS-010-SMS-010-canonical-set-drift.sh against a live
