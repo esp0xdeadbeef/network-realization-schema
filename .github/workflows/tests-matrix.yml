@@ -543,6 +543,34 @@ jobs:
       - name: "Check flake outputs (committed pins)"
         run: nix flake check --no-write-lock-file --no-build -L --show-trace
 
+      # THE FLAG IS AN INSTRUCTION, NOT EVIDENCE. A path input override, or a
+      # regression that drops the flag, can resolve from the warm cache and write
+      # flake.lock while the network is closed. The test jobs already make this
+      # assertion over every checkout they touched; the gate jobs are where the
+      # write happened before (the drift job ran `nix flake update` in the tree), so
+      # they must say the same thing about their own checkout.
+      - name: "Assert the gate did not rewrite flake.lock"
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          lock_pathspec=':(glob)**/flake.lock'
+          failures=0
+          if ! git diff --quiet HEAD -- "${lock_pathspec}"; then
+            echo "::error::the committed-pins gate rewrote a tracked flake.lock"
+            git diff --name-only HEAD -- "${lock_pathspec}" | sed 's/^/  rewritten: /' || true
+            failures=$((failures + 1))
+          fi
+          if [[ -n "$(git ls-files --others -- "${lock_pathspec}")" ]]; then
+            echo "::error::the committed-pins gate created an untracked flake.lock"
+            git ls-files --others -- "${lock_pathspec}" | sed 's/^/  created: /' || true
+            failures=$((failures + 1))
+          fi
+          if (( failures != 0 )); then
+            exit 1
+          fi
+          echo "PASS LOCK-READONLY: the committed-pins gate left every flake.lock as committed"
+
   # Drift is a GATE.
   #
   # This job updates every input and evaluates against the fleet as it is on main
@@ -664,6 +692,34 @@ jobs:
           nix flake check --no-write-lock-file \
             --reference-lock-file "${RUNNER_TEMP}/flake-today.lock" \
             --no-build -L --show-trace
+
+      # THE DRIFT GATE USED TO BE THE WRITE. `nix flake update` is now redirected
+      # to ${RUNNER_TEMP}/flake-today.lock, but an assertion on the instruction is
+      # not an assertion on the checkout: a future edit can drop --output-lock-file,
+      # and a path override can still refresh the lock from the warm cache. Compare
+      # the tree against HEAD after BOTH commands, so the failure names the job that
+      # wrote rather than the test that ran afterwards.
+      - name: "Assert the drift gate did not rewrite flake.lock"
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          lock_pathspec=':(glob)**/flake.lock'
+          failures=0
+          if ! git diff --quiet HEAD -- "${lock_pathspec}"; then
+            echo "::error::the drift gate rewrote a tracked flake.lock"
+            git diff --name-only HEAD -- "${lock_pathspec}" | sed 's/^/  rewritten: /' || true
+            failures=$((failures + 1))
+          fi
+          if [[ -n "$(git ls-files --others -- "${lock_pathspec}")" ]]; then
+            echo "::error::the drift gate created an untracked flake.lock"
+            git ls-files --others -- "${lock_pathspec}" | sed 's/^/  created: /' || true
+            failures=$((failures + 1))
+          fi
+          if (( failures != 0 )); then
+            exit 1
+          fi
+          echo "PASS LOCK-READONLY: the drift gate left every flake.lock as committed"
 
   list:
     name: "list tests"
